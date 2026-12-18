@@ -23,9 +23,14 @@ class Order(
     @Column(nullable = false, precision = 10, scale = 2)
     var totalAmount: BigDecimal,
 
+    @Column(unique = true)
     var stripePaymentIntentId: String? = null,
 
     var trackingCode: String? = null,
+
+    /** Betaald maar niet leverbaar: de terugbetaling moet nog (opnieuw) gebeuren. */
+    @Column(nullable = false)
+    var refundPending: Boolean = false,
 
     @Column(nullable = false)
     var createdAt: LocalDateTime = LocalDateTime.now(),

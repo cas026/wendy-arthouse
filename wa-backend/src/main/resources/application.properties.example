@@ -21,6 +21,8 @@ spring.mail.properties.mail.smtp.starttls.enable=true
 # Stripe
 stripe.secret.key=sk_test_JOUW_STRIPE_SECRET_KEY
 stripe.payment-method-configuration=pmc_JOUW_PAYMENT_METHOD_CONFIGURATION_ID
+# Lokaal: `stripe listen --forward-to localhost:8080/api/stripe/webhook` toont dit whsec_-geheim
+stripe.webhook.secret=whsec_JOUW_WEBHOOK_SIGNING_SECRET
 
 # Admin credentials (used for initial DB seeding — change after first run)
 admin.username=admin

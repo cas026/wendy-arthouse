@@ -24,7 +24,7 @@
       <h1 class="font-display text-4xl text-primary mb-4">Bestelling geplaatst!</h1>
       <p class="font-body text-on-surface-variant mb-2 leading-relaxed">
         Bedankt voor je bestelling. Je ontvangt een bevestiging op
-        <strong class="text-primary">{{ email }}</strong>.
+        <strong v-if="email" class="text-primary">{{ email }}</strong><template v-else>je e-mailadres</template>.
       </p>
       <p v-if="orderId" class="font-body text-xs text-on-surface-variant uppercase tracking-widest mb-12">
         Bestelnummer #{{ orderId }}
@@ -41,7 +41,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useCartStore } from '@/stores/cartStore'
 import { orderService } from '@/services/orderService'
 
@@ -51,50 +51,67 @@ const error = ref<string | null>(null)
 const orderId = ref<number | null>(null)
 const email = ref('')
 
-onMounted(async () => {
-  // Direct success: CheckoutView stored the result before navigating here
-  const directSuccess = sessionStorage.getItem('wa-order-success')
-  if (directSuccess) {
-    const { id, email: customerEmail } = JSON.parse(directSuccess)
-    orderId.value = id
-    email.value = customerEmail
-    sessionStorage.removeItem('wa-order-success')
+const POLL_INTERVAL_MS = 1500
+const MAX_ATTEMPTS = 20 // ~30 seconden
+let timer: ReturnType<typeof setTimeout> | null = null
+let stopped = false
+
+const CONFIRMED = ['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED']
+
+// De server maakt de bestelling definitief via de Stripe-webhook. Deze pagina wacht daarop.
+async function poll(paymentIntentId: string, attempt = 1) {
+  if (stopped) return
+  try {
+    const { data } = await orderService.getStatus(paymentIntentId)
+    if (CONFIRMED.includes(data.status)) {
+      orderId.value = data.orderId
+      cartStore.clearCart()
+      sessionStorage.removeItem('wa-checkout-email')
+      loading.value = false
+      return
+    }
+    if (data.status === 'CANCELLED') {
+      cartStore.clearCart()
+      error.value =
+        'Helaas was een van de producten inmiddels uitverkocht. Je betaling wordt volledig terugbetaald; je ontvangt hierover een e-mail.'
+      loading.value = false
+      return
+    }
+  } catch {
+    // tijdelijke fout: gewoon opnieuw proberen
+  }
+
+  if (attempt >= MAX_ATTEMPTS) {
+    error.value =
+      'Je betaling is ontvangen, maar de bevestiging duurt langer dan verwacht. Je ontvangt een e-mail zodra je bestelling is verwerkt. Neem contact op als dat uitblijft.'
     loading.value = false
     return
   }
+  timer = setTimeout(() => poll(paymentIntentId, attempt + 1), POLL_INTERVAL_MS)
+}
 
-  // 3D Secure redirect: Stripe redirected back here after authentication
+onMounted(() => {
+  email.value = sessionStorage.getItem('wa-checkout-email') ?? ''
+
   const params = new URLSearchParams(window.location.search)
   const paymentIntentId = params.get('payment_intent')
   const redirectStatus = params.get('redirect_status')
 
-  if (paymentIntentId) {
-    if (redirectStatus !== 'succeeded') {
-      error.value = 'Je betaling is niet geslaagd. Ga terug en probeer het opnieuw.'
-      loading.value = false
-      return
-    }
-
-    const savedData = sessionStorage.getItem('wa-checkout-data')
-    if (!savedData) {
-      error.value = 'Bestelgegevens niet gevonden. Neem contact op als je betaling is afgeschreven.'
-      loading.value = false
-      return
-    }
-    try {
-      const orderData = JSON.parse(savedData)
-      const { data } = await orderService.createOrder({ ...orderData, stripePaymentIntentId: paymentIntentId })
-      orderId.value = data.id
-      email.value = data.customerEmail
-      cartStore.clearCart()
-      sessionStorage.removeItem('wa-checkout-data')
-    } catch {
-      error.value = 'Er ging iets mis bij het verwerken van je bestelling. Neem contact op.'
-    }
-  } else {
+  if (!paymentIntentId) {
     error.value = 'Geen bestelling gevonden.'
+    loading.value = false
+    return
   }
+  if (redirectStatus && redirectStatus !== 'succeeded') {
+    error.value = 'Je betaling is niet geslaagd. Ga terug en probeer het opnieuw.'
+    loading.value = false
+    return
+  }
+  poll(paymentIntentId)
+})
 
-  loading.value = false
+onUnmounted(() => {
+  stopped = true
+  if (timer) clearTimeout(timer)
 })
 </script>

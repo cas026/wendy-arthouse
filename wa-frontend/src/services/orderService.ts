@@ -9,25 +9,31 @@ export interface CartItemDto {
   quantity: number
 }
 
-export interface CreateOrderRequest {
+export interface CustomerDetails {
   customerName: string
   customerEmail: string
   shippingAddress: string
-  items: CartItemDto[]
-  stripePaymentIntentId: string
 }
 
-export interface OrderResponse {
-  id: number
-  status: string
-  totalAmount: number
-  customerEmail: string
+export interface PaymentIntentResponse {
+  clientSecret: string
+  paymentIntentId: string
 }
 
+export interface OrderStatusResponse {
+  status: 'PENDING_PAYMENT' | 'PAID' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED'
+  orderId: number
+}
+
+// Bestellingen worden niet meer door de browser aangemaakt: de server maakt ze definitief
+// na een door Stripe bevestigde betaling (webhook). De browser kan alleen de status opvragen.
 export const orderService = {
   createPaymentIntent: (items: CartItemDto[]) =>
-    api.post<{ clientSecret: string }>('/orders/payment-intent', { items }),
+    api.post<PaymentIntentResponse>('/orders/payment-intent', { items }),
 
-  createOrder: (request: CreateOrderRequest) =>
-    api.post<OrderResponse>('/orders', request),
+  setCustomer: (paymentIntentId: string, customer: CustomerDetails) =>
+    api.put(`/orders/payment-intent/${encodeURIComponent(paymentIntentId)}/customer`, customer),
+
+  getStatus: (paymentIntentId: string) =>
+    api.get<OrderStatusResponse>(`/orders/payment-intent/${encodeURIComponent(paymentIntentId)}/status`),
 }

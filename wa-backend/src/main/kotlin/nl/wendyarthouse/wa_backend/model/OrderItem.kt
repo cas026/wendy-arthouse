@@ -13,6 +13,9 @@ class OrderItem(
     @Column(nullable = false)
     var productName: String,
 
+    /** Product waarvan de voorraad bij betaling wordt verlaagd. */
+    var productId: Long? = null,
+
     @Column(nullable = false, precision = 10, scale = 2)
     var priceAtPurchase: BigDecimal,
 

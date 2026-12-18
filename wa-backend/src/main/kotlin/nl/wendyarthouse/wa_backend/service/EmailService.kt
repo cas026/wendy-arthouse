@@ -65,6 +65,28 @@ class EmailService(
         }
     }
 
+    fun sendOrderCancelled(order: Order) {
+        if (order.customerEmail.isBlank()) return
+        try {
+            val message = mailSender.createMimeMessage()
+            val helper = MimeMessageHelper(message, false, "UTF-8")
+            helper.setTo(order.customerEmail)
+            helper.setSubject("Je bestelling #${order.id} kon helaas niet worden geleverd — Wendy Arthouse")
+            helper.setText(
+                "Beste ${order.customerName},\n\n" +
+                    "Tijdens het afrekenen is een van de producten uit je bestelling uitverkocht geraakt, " +
+                    "waardoor we je bestelling niet kunnen leveren. Je betaling van €${order.totalAmount.setScale(2)} " +
+                    "is volledig terugbetaald; het bedrag staat binnen enkele werkdagen weer op je rekening.\n\n" +
+                    "Onze excuses voor het ongemak.\n\nMet vriendelijke groet,\nWendy Arthouse",
+                false,
+            )
+            mailSender.send(message)
+            log.info("Cancellation email sent for order #${order.id}")
+        } catch (e: Exception) {
+            log.error("Failed to send cancellation email for order #${order.id}", e)
+        }
+    }
+
     private fun buildEmailHtml(order: Order): String {
         val name = HtmlUtils.htmlEscape(order.customerName)
         val address = HtmlUtils.htmlEscape(order.shippingAddress)

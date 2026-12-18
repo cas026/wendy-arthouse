@@ -1,19 +1,17 @@
 package nl.wendyarthouse.wa_backend.service
 
-import com.stripe.exception.StripeException
-import com.stripe.model.PaymentIntent
-import com.stripe.param.PaymentIntentCreateParams
 import nl.wendyarthouse.wa_backend.dto.AdminOrderItemResponse
 import nl.wendyarthouse.wa_backend.dto.AdminOrderResponse
 import nl.wendyarthouse.wa_backend.dto.CartItemDto
-import nl.wendyarthouse.wa_backend.dto.CreateOrderRequest
+import nl.wendyarthouse.wa_backend.dto.CustomerDetailsRequest
+import nl.wendyarthouse.wa_backend.dto.OrderStatusResponse
+import nl.wendyarthouse.wa_backend.dto.PaymentIntentResponse
 import nl.wendyarthouse.wa_backend.dto.UpdateOrderStatusRequest
 import nl.wendyarthouse.wa_backend.model.Order
 import nl.wendyarthouse.wa_backend.model.OrderItem
 import nl.wendyarthouse.wa_backend.model.OrderStatus
 import nl.wendyarthouse.wa_backend.repository.OrderRepository
 import nl.wendyarthouse.wa_backend.repository.ProductRepository
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
@@ -23,70 +21,84 @@ import java.math.RoundingMode
 class OrderService(
     private val orderRepository: OrderRepository,
     private val productRepository: ProductRepository,
+    private val paymentGateway: PaymentGateway,
     private val emailService: EmailService,
-    @Value("\${stripe.payment-method-configuration}") private val paymentMethodConfigId: String,
 ) {
-    fun createPaymentIntent(items: List<CartItemDto>): String {
-        val subtotal = calculateTotal(items)
-        val total = subtotal + calculateShipping(subtotal)
-        val amountInCents = total.multiply(BigDecimal("100")).setScale(0, RoundingMode.HALF_UP).toLong()
-
-        val params = PaymentIntentCreateParams.builder()
-            .setAmount(amountInCents)
-            .setCurrency("eur")
-            .setPaymentMethodConfiguration(paymentMethodConfigId)
-            .build()
-
-        return PaymentIntent.create(params).clientSecret
+    private companion object {
+        const val MAX_QUANTITY_PER_PRODUCT = 100
     }
 
+    /**
+     * Valideert de winkelwagen tegen de database (bestaan, voorraad, prijs), legt een PENDING-order vast
+     * en maakt de PaymentIntent aan. De voorraad wordt hier alleen gecontroleerd, nog niet verlaagd: dat
+     * gebeurt pas na een geverifieerde betaling in [OrderFulfillmentService.fulfill].
+     */
     @Transactional
-    fun createOrder(request: CreateOrderRequest): Order {
-        val paymentIntent = try {
-            PaymentIntent.retrieve(request.stripePaymentIntentId)
-        } catch (e: StripeException) {
-            throw IllegalStateException("Kan betaling niet verifiëren: ${e.message}")
+    fun startCheckout(items: List<CartItemDto>): PaymentIntentResponse {
+        val quantities = LinkedHashMap<Long, Int>()
+        items.forEach { quantities.merge(it.productId, it.quantity, Int::plus) }
+        if (quantities.values.any { it > MAX_QUANTITY_PER_PRODUCT }) {
+            throw InvalidOrderException("Maximaal $MAX_QUANTITY_PER_PRODUCT stuks per product")
         }
 
-        if (paymentIntent.status != "succeeded") {
-            throw IllegalStateException("Betaling is nog niet voltooid (status: ${paymentIntent.status})")
+        val products = productRepository.findAllById(quantities.keys).associateBy { it.id }
+        val lines = quantities.map { (productId, quantity) ->
+            val product = products[productId] ?: throw NoSuchElementException("Product met id $productId niet gevonden")
+            if (product.stock < quantity) throw InsufficientStockException(product.name, product.stock)
+            product to quantity
         }
 
-        val subtotal = calculateTotal(request.items)
-        val expectedCents = (subtotal + calculateShipping(subtotal))
-            .multiply(BigDecimal("100")).setScale(0, RoundingMode.HALF_UP).toLong()
-        require(paymentIntent.amount == expectedCents) {
-            "Betaalbedrag klopt niet: verwacht ${expectedCents}¢, ontvangen ${paymentIntent.amount}¢"
-        }
+        val subtotal = lines.fold(BigDecimal.ZERO) { sum, (product, qty) -> sum + product.price.multiply(qty.toBigDecimal()) }
+        val total = subtotal + calculateShipping(subtotal)
+
+        // Klantgegevens volgen via attachCustomer(), voordat de klant daadwerkelijk betaalt.
         val order = Order(
-            customerName = request.customerName,
-            customerEmail = request.customerEmail,
-            shippingAddress = request.shippingAddress,
-            status = OrderStatus.PAID,
-            totalAmount = subtotal + calculateShipping(subtotal),
-            stripePaymentIntentId = request.stripePaymentIntentId,
+            customerName = "",
+            customerEmail = "",
+            shippingAddress = "",
+            status = OrderStatus.PENDING_PAYMENT,
+            totalAmount = total,
         )
-
-        request.items.forEach { dto ->
-            val product = productRepository.findById(dto.productId)
-                .orElseThrow { NoSuchElementException("Product met id ${dto.productId} niet gevonden") }
+        lines.forEach { (product, qty) ->
             order.items.add(
                 OrderItem(
                     order = order,
                     productName = product.name,
+                    productId = product.id,
                     priceAtPurchase = product.price,
-                    quantity = dto.quantity,
-                )
+                    quantity = qty,
+                ),
             )
         }
+        orderRepository.saveAndFlush(order)
 
-        val savedOrder = orderRepository.save(order)
-        emailService.sendOrderConfirmation(savedOrder)
-        return savedOrder
+        val amountInCents = total.multiply(BigDecimal("100")).setScale(0, RoundingMode.HALF_UP).toLong()
+        val intent = paymentGateway.createPaymentIntent(amountInCents, order.id)
+        order.stripePaymentIntentId = intent.id
+        return PaymentIntentResponse(clientSecret = intent.clientSecret, paymentIntentId = intent.id)
+    }
+
+    @Transactional
+    fun attachCustomer(paymentIntentId: String, request: CustomerDetailsRequest) {
+        val order = orderRepository.findForUpdateByStripePaymentIntentId(paymentIntentId)
+            ?: throw NoSuchElementException("Betaling $paymentIntentId niet gevonden")
+        if (order.status != OrderStatus.PENDING_PAYMENT) {
+            throw OrderStateException("Deze bestelling kan niet meer worden gewijzigd")
+        }
+        order.customerName = request.customerName.trim()
+        order.customerEmail = request.customerEmail.trim()
+        order.shippingAddress = request.shippingAddress.trim()
+    }
+
+    @Transactional(readOnly = true)
+    fun getStatus(paymentIntentId: String): OrderStatusResponse {
+        val order = orderRepository.findByStripePaymentIntentId(paymentIntentId)
+            ?: throw NoSuchElementException("Betaling $paymentIntentId niet gevonden")
+        return OrderStatusResponse(status = order.status, orderId = order.id)
     }
 
     fun getAllOrders(): List<AdminOrderResponse> =
-        orderRepository.findAllByOrderByCreatedAtDesc().map { order ->
+        orderRepository.findAllByStatusNotOrderByCreatedAtDesc(OrderStatus.PENDING_PAYMENT).map { order ->
             AdminOrderResponse(
                 id = order.id,
                 customerName = order.customerName,
@@ -132,13 +144,6 @@ class OrderService(
             },
         )
     }
-
-    private fun calculateTotal(items: List<CartItemDto>): BigDecimal =
-        items.fold(BigDecimal.ZERO) { sum, dto ->
-            val product = productRepository.findById(dto.productId)
-                .orElseThrow { NoSuchElementException("Product met id ${dto.productId} niet gevonden") }
-            sum + product.price.multiply(dto.quantity.toBigDecimal())
-        }
 
     private fun calculateShipping(subtotal: BigDecimal): BigDecimal =
         if (subtotal >= BigDecimal("75.00")) BigDecimal.ZERO else BigDecimal("4.95")

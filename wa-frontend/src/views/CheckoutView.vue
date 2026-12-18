@@ -228,6 +228,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import axios from 'axios'
 import { loadStripe, type Stripe, type StripeElements } from '@stripe/stripe-js'
 import { useCartStore } from '@/stores/cartStore'
 import { orderService } from '@/services/orderService'
@@ -366,6 +367,7 @@ const loadingStripe = ref(true)
 const processing = ref(false)
 const stripeError = ref<string | null>(null)
 const initError = ref<string | null>(null)
+const paymentIntentId = ref<string | null>(null)
 
 onMounted(async () => {
   if (cartStore.items.length === 0) {
@@ -379,6 +381,8 @@ onMounted(async () => {
     const { data } = await orderService.createPaymentIntent(
       cartStore.items.map((item) => ({ productId: item.product.id, quantity: item.quantity })),
     )
+
+    paymentIntentId.value = data.paymentIntentId
 
     elements.value = stripe.value.elements({
       clientSecret: data.clientSecret,
@@ -402,7 +406,12 @@ onMounted(async () => {
     elements.value.create('payment').mount(paymentElementRef.value!)
   } catch (e) {
     console.error('[Checkout] initialization error:', e)
-    initError.value = 'technisch probleem'
+    // 400/409: de server weigert de winkelwagen (bijv. uitverkocht), die melding is bedoeld voor de klant.
+    const serverMessage =
+      axios.isAxiosError(e) && [400, 404, 409].includes(e.response?.status ?? 0)
+        ? (e.response?.data as { error?: string } | undefined)?.error
+        : undefined
+    initError.value = serverMessage ?? 'technisch probleem'
   } finally {
     loadingStripe.value = false
   }
@@ -411,20 +420,27 @@ onMounted(async () => {
 // ─── Submit ───────────────────────────────────────────────────────────────────
 
 async function submit() {
-  if (!stripe.value || !elements.value || processing.value) return
+  if (!stripe.value || !elements.value || !paymentIntentId.value || processing.value) return
   processing.value = true
   stripeError.value = null
 
-  const orderData = {
-    customerName: form.customerName,
-    customerEmail: form.customerEmail,
-    shippingAddress: shippingAddress.value,
-    items: cartStore.items.map((i) => ({ productId: i.product.id, quantity: i.quantity })),
+  // De server heeft de klantgegevens nodig vóór de betaling: de bestelling wordt pas door de
+  // Stripe-webhook definitief gemaakt, niet door deze pagina.
+  try {
+    await orderService.setCustomer(paymentIntentId.value, {
+      customerName: form.customerName,
+      customerEmail: form.customerEmail,
+      shippingAddress: shippingAddress.value,
+    })
+  } catch {
+    stripeError.value = 'Je gegevens konden niet worden opgeslagen. Controleer je invoer en probeer het opnieuw.'
+    processing.value = false
+    return
   }
 
-  sessionStorage.setItem('wa-checkout-data', JSON.stringify(orderData))
+  sessionStorage.setItem('wa-checkout-email', form.customerEmail)
 
-  const { error, paymentIntent } = await stripe.value.confirmPayment({
+  const { error } = await stripe.value.confirmPayment({
     elements: elements.value,
     confirmParams: { return_url: `${window.location.origin}/bevestiging` },
     redirect: 'if_required',
@@ -436,17 +452,9 @@ async function submit() {
     return
   }
 
-  if (paymentIntent?.status === 'succeeded') {
-    const { data } = await orderService.createOrder({
-      ...orderData,
-      stripePaymentIntentId: paymentIntent.id,
-    })
-    cartStore.clearCart()
-    sessionStorage.removeItem('wa-checkout-data')
-    sessionStorage.setItem('wa-order-success', JSON.stringify({ id: data.id, email: data.customerEmail }))
-    router.push('/bevestiging')
-  }
-
+  // Betaald (zonder 3D Secure-redirect). De bevestigingspagina wacht op de server.
+  cartStore.clearCart()
+  router.push({ path: '/bevestiging', query: { payment_intent: paymentIntentId.value, redirect_status: 'succeeded' } })
   processing.value = false
 }
 </script>

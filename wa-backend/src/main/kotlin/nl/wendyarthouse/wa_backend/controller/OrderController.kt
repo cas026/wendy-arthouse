@@ -1,32 +1,34 @@
 package nl.wendyarthouse.wa_backend.controller
 
-import nl.wendyarthouse.wa_backend.dto.CreateOrderRequest
-import nl.wendyarthouse.wa_backend.dto.OrderResponse
-import nl.wendyarthouse.wa_backend.dto.PaymentIntentRequest
-import nl.wendyarthouse.wa_backend.service.OrderService
-import org.springframework.http.HttpStatus
-import org.springframework.web.bind.annotation.*
 import jakarta.validation.Valid
+import nl.wendyarthouse.wa_backend.dto.CustomerDetailsRequest
+import nl.wendyarthouse.wa_backend.dto.OrderStatusResponse
+import nl.wendyarthouse.wa_backend.dto.PaymentIntentRequest
+import nl.wendyarthouse.wa_backend.dto.PaymentIntentResponse
+import nl.wendyarthouse.wa_backend.service.OrderService
+import org.springframework.web.bind.annotation.*
 
+/**
+ * Bestellingen worden niet meer door de browser aangemaakt maar door de Stripe-webhook, na een
+ * geverifieerde betaling. Deze endpoints bereiden de betaling voor en laten de status zien.
+ */
 @RestController
 @RequestMapping("/api/orders")
 class OrderController(private val orderService: OrderService) {
 
     @PostMapping("/payment-intent")
-    fun createPaymentIntent(@Valid @RequestBody request: PaymentIntentRequest): Map<String, String> {
-        val clientSecret = orderService.createPaymentIntent(request.items)
-        return mapOf("clientSecret" to clientSecret)
+    fun createPaymentIntent(@Valid @RequestBody request: PaymentIntentRequest): PaymentIntentResponse =
+        orderService.startCheckout(request.items)
+
+    @PutMapping("/payment-intent/{paymentIntentId}/customer")
+    fun setCustomer(
+        @PathVariable paymentIntentId: String,
+        @Valid @RequestBody request: CustomerDetailsRequest,
+    ) {
+        orderService.attachCustomer(paymentIntentId, request)
     }
 
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    fun createOrder(@Valid @RequestBody request: CreateOrderRequest): OrderResponse {
-        val order = orderService.createOrder(request)
-        return OrderResponse(
-            id = order.id,
-            status = order.status,
-            totalAmount = order.totalAmount,
-            customerEmail = order.customerEmail,
-        )
-    }
+    @GetMapping("/payment-intent/{paymentIntentId}/status")
+    fun status(@PathVariable paymentIntentId: String): OrderStatusResponse =
+        orderService.getStatus(paymentIntentId)
 }
