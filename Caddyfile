@@ -1,0 +1,23 @@
+# Automatische HTTPS (Let's Encrypt) voor het domein uit SITE_DOMAIN.
+# Alles gaat via de nginx van de frontend; die stuurt /api/ door naar de backend.
+{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	# Stripe moet de webhook zonder wachtwoord kunnen bereiken. De backend
+	# controleert zelf de handtekening (Stripe-Signature) en weigert de rest met 400.
+	@stripe_webhook {
+		method POST
+		path /api/stripe/webhook
+	}
+	handle @stripe_webhook {
+		reverse_proxy frontend:80
+	}
+
+	# Al het andere zit achter een wachtwoord.
+	handle {
+		basic_auth {
+			{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+		}
+		reverse_proxy frontend:80
+	}
+}

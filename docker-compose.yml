@@ -1,6 +1,7 @@
 services:
   db:
     image: mysql:8
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       MYSQL_DATABASE: wendy_arthouse
@@ -16,6 +17,7 @@ services:
 
   backend:
     build: ./wa-backend
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
@@ -52,9 +54,31 @@ services:
         VITE_STRIPE_PUBLISHABLE_KEY: ${VITE_STRIPE_PUBLISHABLE_KEY}
     depends_on:
       - backend
+    restart: unless-stopped
+    # Geen "ports": alleen Caddy is van buitenaf bereikbaar.
+    expose:
+      - "80"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    # De enige service die poorten publiceert.
     ports:
       - "80:80"
+      - "443:443"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+      BASIC_AUTH_USER: ${BASIC_AUTH_USER}
+      BASIC_AUTH_HASH: ${BASIC_AUTH_HASH}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
 
 volumes:
   db_data:
   uploads:
+  caddy_data:
+  caddy_config:
