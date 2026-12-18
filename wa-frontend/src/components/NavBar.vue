@@ -1,6 +1,7 @@
 <template>
   <header
-    class="fixed top-0 left-0 right-0 z-50 bg-surface/90 backdrop-blur-md border-b border-outline-variant/30"
+    class="fixed left-0 right-0 z-50 bg-surface/90 backdrop-blur-md border-b border-outline-variant/30"
+    :class="config.demoMode ? 'top-8' : 'top-0'"
   >
     <div class="flex justify-between items-center w-full px-5 md:px-16 py-2 max-w-7xl mx-auto h-20">
       <nav class="flex items-center gap-8" aria-label="Hoofdmenu">
@@ -86,6 +87,7 @@
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useCartStore } from '@/stores/cartStore'
+import { useConfigStore } from '@/stores/configStore'
 
 const route = useRoute()
 
@@ -111,6 +113,7 @@ onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 const cartStore = useCartStore()
+const config = useConfigStore()
 const bagPulse = ref(false)
 
 watch(

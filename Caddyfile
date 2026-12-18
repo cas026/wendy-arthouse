@@ -3,6 +3,21 @@
 {$SITE_DOMAIN} {
 	encode zstd gzip
 
+	# Demo (DEMO_MODE=true): zoekmachines mogen niets indexeren, ook niet de 401-pagina.
+	@demo expression `'{$DEMO_MODE:false}' == 'true'`
+	header @demo X-Robots-Tag "noindex, nofollow, noarchive, nosnippet"
+
+	@demo_robots {
+		path /robots.txt
+		expression `'{$DEMO_MODE:false}' == 'true'`
+	}
+	handle @demo_robots {
+		respond <<TXT
+			User-agent: *
+			Disallow: /
+			TXT 200
+	}
+
 	# Stripe moet de webhook zonder wachtwoord kunnen bereiken. De backend
 	# controleert zelf de handtekening (Stripe-Signature) en weigert de rest met 400.
 	@stripe_webhook {

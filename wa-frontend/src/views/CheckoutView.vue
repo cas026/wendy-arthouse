@@ -9,6 +9,16 @@
       <h1 class="font-display text-5xl text-primary">Afrekenen</h1>
     </header>
 
+    <!-- Alleen in demomodus: uitleg hoe je veilig kunt proberen af te rekenen -->
+    <div
+      v-if="config.demoMode"
+      role="note"
+      class="mb-8 font-body text-sm text-primary bg-tertiary-fixed/40 border border-outline-variant px-4 py-3"
+    >
+      <strong>Demo:</strong> Gebruik verzonnen gegevens en testkaart 4242 4242 4242 4242, met een datum in
+      de toekomst en een willekeurige CVC.
+    </div>
+
     <p v-if="initError" class="mb-8 font-body text-sm text-error bg-error/5 border border-error/20 px-4 py-3">
       Er is een technisch probleem opgetreden. Probeer de pagina te vernieuwen of neem contact op.
     </p>
@@ -232,9 +242,11 @@ import axios from 'axios'
 import { loadStripe, type Stripe, type StripeElements } from '@stripe/stripe-js'
 import { useCartStore } from '@/stores/cartStore'
 import { orderService } from '@/services/orderService'
+import { useConfigStore } from '@/stores/configStore'
 
 const router = useRouter()
 const cartStore = useCartStore()
+const config = useConfigStore()
 
 const SHIPPING_THRESHOLD = 75
 const SHIPPING_COST = 4.95

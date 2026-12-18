@@ -35,6 +35,7 @@ class SecurityConfig(private val jwtAuthFilter: JwtAuthFilter) {
                 auth
                     .requestMatchers("/api/auth/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/config").permitAll()
                     .requestMatchers("/api/orders/**").permitAll()
                     // Beveiligd via de Stripe-handtekening, niet via login
                     .requestMatchers(HttpMethod.POST, "/api/stripe/webhook").permitAll()

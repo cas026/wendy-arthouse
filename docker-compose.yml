@@ -3,10 +3,10 @@ services:
     image: mysql:8
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD ontbreekt of is leeg in .env}
       MYSQL_DATABASE: wendy_arthouse
-      MYSQL_USER: ${DB_USERNAME}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_USER: ${DB_USERNAME:?DB_USERNAME ontbreekt of is leeg in .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD ontbreekt of is leeg in .env}
     volumes:
       - db_data:/var/lib/mysql
     healthcheck:
@@ -23,24 +23,25 @@ services:
         condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: "jdbc:mysql://db:3306/wendy_arthouse?allowPublicKeyRetrieval=true&useSSL=false"
-      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:?DB_USERNAME ontbreekt of is leeg in .env}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD ontbreekt of is leeg in .env}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
       SPRING_JPA_SHOW_SQL: "false"
-      SPRING_MAIL_HOST: ${MAIL_HOST}
-      SPRING_MAIL_PORT: ${MAIL_PORT}
-      SPRING_MAIL_USERNAME: ${MAIL_USERNAME}
-      SPRING_MAIL_PASSWORD: ${MAIL_PASSWORD}
+      SPRING_MAIL_HOST: ${MAIL_HOST:?MAIL_HOST ontbreekt of is leeg in .env}
+      SPRING_MAIL_PORT: ${MAIL_PORT:?MAIL_PORT ontbreekt of is leeg in .env}
+      SPRING_MAIL_USERNAME: ${MAIL_USERNAME:?MAIL_USERNAME ontbreekt of is leeg in .env}
+      SPRING_MAIL_PASSWORD: ${MAIL_PASSWORD:?MAIL_PASSWORD ontbreekt of is leeg in .env}
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "true"
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "true"
-      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
-      STRIPE_PAYMENT_METHOD_CONFIGURATION: ${STRIPE_PAYMENT_METHOD_CONFIGURATION}
-      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
-      JWT_SECRET: ${JWT_SECRET}
-      ADMIN_USERNAME: ${ADMIN_USERNAME}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
-      CONTACT_TO_EMAIL: ${CONTACT_TO_EMAIL}
-      CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?STRIPE_SECRET_KEY ontbreekt of is leeg in .env}
+      STRIPE_PAYMENT_METHOD_CONFIGURATION: ${STRIPE_PAYMENT_METHOD_CONFIGURATION:?STRIPE_PAYMENT_METHOD_CONFIGURATION ontbreekt of is leeg in .env}
+      DEMO_MODE: ${DEMO_MODE:-false}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:?STRIPE_WEBHOOK_SECRET ontbreekt of is leeg in .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET ontbreekt of is leeg in .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?ADMIN_USERNAME ontbreekt of is leeg in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD ontbreekt of is leeg in .env}
+      CONTACT_TO_EMAIL: ${CONTACT_TO_EMAIL:?CONTACT_TO_EMAIL ontbreekt of is leeg in .env}
+      CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:?CORS_ALLOWED_ORIGIN ontbreekt of is leeg in .env}
       SERVER_SECURE_COOKIES: "true"
       SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 10MB
       SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 10MB
@@ -51,7 +52,7 @@ services:
     build:
       context: ./wa-frontend
       args:
-        VITE_STRIPE_PUBLISHABLE_KEY: ${VITE_STRIPE_PUBLISHABLE_KEY}
+        VITE_STRIPE_PUBLISHABLE_KEY: ${VITE_STRIPE_PUBLISHABLE_KEY:?VITE_STRIPE_PUBLISHABLE_KEY ontbreekt of is leeg in .env}
     depends_on:
       - backend
     restart: unless-stopped
@@ -69,9 +70,10 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      SITE_DOMAIN: ${SITE_DOMAIN}
-      BASIC_AUTH_USER: ${BASIC_AUTH_USER}
-      BASIC_AUTH_HASH: ${BASIC_AUTH_HASH}
+      SITE_DOMAIN: ${SITE_DOMAIN:?SITE_DOMAIN ontbreekt of is leeg in .env}
+      BASIC_AUTH_USER: ${BASIC_AUTH_USER:?BASIC_AUTH_USER ontbreekt of is leeg in .env}
+      BASIC_AUTH_HASH: ${BASIC_AUTH_HASH:?BASIC_AUTH_HASH ontbreekt of is leeg in .env}
+      DEMO_MODE: ${DEMO_MODE:-false}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

@@ -42,7 +42,34 @@ openssl rand -base64 64 | tr -d '\n'
 
 Gebruik in `.env` Stripe **testsleutels** (`sk_test_…`, `pk_test_…`) en zet `SITE_DOMAIN` en
 `CORS_ALLOWED_ORIGIN` (`https://test.jouwdomein.nl`) op je echte testdomein.
-`STRIPE_WEBHOOK_SECRET` vul je in bij stap 5; tot die tijd mag er een tijdelijke waarde staan.
+`STRIPE_WEBHOOK_SECRET` vul je in bij stap 5; tot die tijd mag er een tijdelijke waarde staan
+(wel in de vorm `whsec_…`, anders start de backend niet).
+
+### Startcontroles
+
+Compose en de backend weigeren te starten bij een onvolledige of onveilige `.env`. De melding noemt
+de variabele, nooit de waarde. De backend controleert onder meer:
+
+- `ADMIN_PASSWORD`: niet leeg, minimaal 12 tekens en geen voorbeeldwaarde (zoals `jouw_veilige_wachtwoord`).
+- `JWT_SECRET`: geldige base64, minimaal 32 bytes, geen voorbeeldwaarde.
+- `STRIPE_SECRET_KEY` (`sk_…`), `STRIPE_WEBHOOK_SECRET` (`whsec_…`) en `STRIPE_PAYMENT_METHOD_CONFIGURATION` (`pmc_…`):
+  aanwezig en geen voorbeeldwaarde.
+- `DB_PASSWORD`: geen voorbeeldwaarde.
+
+Compose weigert daarnaast elke variabele uit `.env.example` die ontbreekt of leeg is.
+
+### Demomodus
+
+Zet `DEMO_MODE=true` in `.env` voor een openbare demo en voer `docker compose up -d` uit (de frontend hoeft
+niet opnieuw gebouwd). Dan:
+
+- toont elke pagina de banner "Demo: je kunt hier niets echt kopen";
+- staat er bij het afrekenen een hint met testkaart `4242 4242 4242 4242`;
+- **weigert de backend te starten met een live Stripe-sleutel** (alleen `sk_test_…` of `rk_test_…`);
+- stuurt Caddy `X-Robots-Tag: noindex, nofollow` mee (ook op de wachtwoordpagina) en serveert `/robots.txt` met `Disallow: /`.
+
+Gebruik in de demo ook een `pk_test_…`-sleutel voor `VITE_STRIPE_PUBLISHABLE_KEY`: die wordt bij het bouwen
+van de frontend vastgelegd en niet door de backend gecontroleerd.
 
 ## 4. Starten
 
