@@ -11,7 +11,7 @@ export interface ProductRequest {
   description?: string
   price: number
   imageUrl?: string
-  category?: string
+  category: string
   stock: number
 }
 

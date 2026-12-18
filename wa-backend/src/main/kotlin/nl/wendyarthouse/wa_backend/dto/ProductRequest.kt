@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Size
+import nl.wendyarthouse.wa_backend.validation.ValidProductCategory
 import java.math.BigDecimal
 
 data class ProductRequest(
@@ -24,7 +25,7 @@ data class ProductRequest(
     @field:Size(max = 500)
     val imageUrl: String? = null,
 
-    @field:Size(max = 100)
+    @field:ValidProductCategory
     val category: String? = null,
 
     @field:Min(value = 0, message = "Voorraad kan niet negatief zijn")

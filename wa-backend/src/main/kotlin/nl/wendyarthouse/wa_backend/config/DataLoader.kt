@@ -89,9 +89,17 @@ class DataLoader {
                         category = "Borden",
                         stock = 18,
                     ),
+                    Product(
+                        name = "Handgemaakt beeldje",
+                        description = "Klein, met de hand gevormd beeldje. Elk exemplaar is uniek. Hoogte ca. 15 cm.",
+                        price = BigDecimal("49.95"),
+                        imageUrl = FALLBACK_IMAGE,
+                        category = "Handgemaakte beelden",
+                        stock = 5,
+                    ),
                 )
             )
-            println("Test data loaded: 6 sample products added")
+            println("Test data loaded: 7 sample products added")
         }
     }
 }

@@ -3,6 +3,8 @@ package nl.wendyarthouse.wa_backend.controller
 import com.stripe.exception.StripeException
 import nl.wendyarthouse.wa_backend.service.InsufficientStockException
 import nl.wendyarthouse.wa_backend.service.InvalidOrderException
+import nl.wendyarthouse.wa_backend.service.InvalidProductException
+import org.springframework.http.converter.HttpMessageNotReadableException
 import nl.wendyarthouse.wa_backend.service.OrderStateException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -37,6 +39,12 @@ class GlobalExceptionHandler {
     @ExceptionHandler(HttpRequestMethodNotSupportedException::class)
     fun handleMethodNotAllowed(e: HttpRequestMethodNotSupportedException): ResponseEntity<Map<String, String>> =
         ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(mapOf("error" to "Methode niet toegestaan"))
+
+    @ExceptionHandler(InvalidProductException::class, HttpMessageNotReadableException::class)
+    fun handleBadRequest(e: Exception): ResponseEntity<Map<String, String>> =
+        ResponseEntity.badRequest().body(
+            mapOf("error" to if (e is InvalidProductException) (e.message ?: "Ongeldig product") else "Ongeldig verzoek"),
+        )
 
     @ExceptionHandler(InvalidOrderException::class)
     fun handleInvalidOrder(e: InvalidOrderException): ResponseEntity<Map<String, String>> =

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository
 @Repository
 interface ProductRepository : JpaRepository<Product, Long> {
     fun findByCategory(category: String): List<Product>
+    fun findByCategoryIn(categories: Collection<String>): List<Product>
     fun findByNameContainingIgnoreCase(name: String): List<Product>
 
     /**

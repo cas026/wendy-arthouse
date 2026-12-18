@@ -217,11 +217,22 @@
 
             <div>
               <label class="block font-body text-xs uppercase tracking-widest text-on-surface-variant mb-2">Categorie</label>
-              <input
+              <select
                 v-model="form.category"
+                required
                 class="w-full border-b border-outline bg-transparent py-2 font-body text-sm focus:outline-none focus:border-primary transition-colors"
-                placeholder="Bijv. Schalen"
-              />
+              >
+                <option value="" disabled>Kies een categorie</option>
+                <template v-for="group in categoryGroups" :key="group.name">
+                  <!-- Groep met één categorie met dezelfde naam (beelden): geen aparte groepskop -->
+                  <option v-if="group.categories.length === 1 && group.categories[0] === group.name" :value="group.name">
+                    {{ group.name }}
+                  </option>
+                  <optgroup v-else :label="group.name">
+                    <option v-for="cat in group.categories" :key="cat" :value="cat">{{ cat }}</option>
+                  </optgroup>
+                </template>
+              </select>
             </div>
 
             <!-- Image upload -->
@@ -342,7 +353,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { productService, type Product } from '@/services/productService'
+import { productService, type CategoryGroup, type Product } from '@/services/productService'
 import { adminService, type AdminOrder, type OrderStatus, type ProductRequest } from '@/services/adminService'
 import { useAuthStore } from '@/stores/authStore'
 
@@ -467,6 +478,8 @@ const modalError = ref<string | null>(null)
 const selectedFile = ref<File | null>(null)
 const imagePreview = ref<string | null>(null)
 
+const categoryGroups = ref<CategoryGroup[]>([])
+
 const form = reactive<ProductRequest>({
   name: '',
   description: '',
@@ -524,7 +537,7 @@ async function saveProduct() {
     description: form.description || undefined,
     price: form.price,
     imageUrl: form.imageUrl || undefined,
-    category: form.category || undefined,
+    category: form.category,
     stock: form.stock,
   }
   try {
@@ -585,6 +598,7 @@ async function executeDelete() {
 // ─── Init ─────────────────────────────────────────────────────────────────────
 
 onMounted(() => {
+  productService.getCategories().then(({ data }) => (categoryGroups.value = data))
   loadProducts()
   loadOrders()
 })

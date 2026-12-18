@@ -15,3 +15,6 @@ class OrderStateException(message: String) : RuntimeException(message)
 
 /** Intern: voorraad bleek bij het verwerken van de betaling niet meer voldoende. Zorgt voor rollback. */
 class StockExhaustedDuringFulfillmentException : RuntimeException("Voorraad onvoldoende bij verwerken betaling")
+
+/** Ongeldige productgegevens, bijvoorbeeld een onbekende categorie of groep (400). */
+class InvalidProductException(message: String) : RuntimeException(message)

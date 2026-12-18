@@ -2,7 +2,7 @@
   <main>
     <section class="relative h-[85vh] overflow-hidden flex items-center justify-center">
       <div class="absolute inset-0 bg-surface-container">
-        <img src="/images/hero.jpg" alt="Handgemaakte keramiek" class="w-full h-full object-cover" />
+        <img src="/images/hero.jpg" alt="Handgemaakte keramiek en beelden" class="w-full h-full object-cover" />
       </div>
       <div class="absolute inset-0 bg-black/50"></div>
 
@@ -11,7 +11,7 @@
           class="font-display text-5xl md:text-7xl text-white mb-8 leading-tight animate-fade-in-up"
           style="animation-delay: 100ms"
         >
-          Handgemaakte Keramiek
+          Handgemaakte Keramiek &amp; Beelden
         </h1>
         <RouterLink
           to="/producten"

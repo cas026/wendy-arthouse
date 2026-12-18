@@ -13,7 +13,7 @@
       </span>
       <h2 class="font-display text-2xl text-primary mb-4">Je winkelwagen is leeg</h2>
       <p class="font-body text-on-surface-variant mb-10">
-        Ontdek onze handgemaakte keramiek collectie.
+        Ontdek onze handgemaakte collectie.
       </p>
       <RouterLink
         to="/producten"
@@ -71,7 +71,8 @@
                 <span class="w-8 text-center font-body text-sm">{{ item.quantity }}</span>
                 <button
                   @click="cartStore.updateQuantity(item.product.id, item.quantity + 1)"
-                  class="active:opacity-50"
+                  :disabled="item.quantity >= item.product.stock"
+                  class="active:opacity-50 disabled:opacity-30 disabled:cursor-not-allowed"
                   :aria-label="`Verhoog hoeveelheid ${item.product.name}`"
                 >
                   <span class="material-symbols-outlined text-sm">add</span>
@@ -82,6 +83,15 @@
                 €{{ (item.product.price * item.quantity).toFixed(2).replace('.', ',') }}
               </span>
             </div>
+            <p v-if="item.product.stock === 0" class="font-body text-xs text-error mt-2">
+              Dit product is uitverkocht. Verwijder het om door te gaan.
+            </p>
+            <p
+              v-else-if="item.quantity >= item.product.stock"
+              class="font-body text-xs text-on-surface-variant mt-2"
+            >
+              Maximaal beschikbaar ({{ item.product.stock }})
+            </p>
           </div>
         </div>
       </TransitionGroup>
@@ -113,11 +123,23 @@
           </div>
 
           <RouterLink
+            v-if="!cartStore.hasUnavailableItems"
             to="/checkout"
             class="block w-full bg-primary text-white py-4 px-8 font-body text-sm uppercase tracking-widest text-center hover:bg-primary-container transition-colors active:scale-[0.98]"
           >
             Doorgaan naar checkout
           </RouterLink>
+          <div v-else>
+            <button
+              disabled
+              class="block w-full bg-outline-variant text-on-surface-variant py-4 px-8 font-body text-sm uppercase tracking-widest text-center cursor-not-allowed"
+            >
+              Doorgaan naar checkout
+            </button>
+            <p class="font-body text-xs text-error mt-3 text-center">
+              Verwijder uitverkochte producten om af te rekenen.
+            </p>
+          </div>
 
           <RouterLink
             to="/producten"
@@ -132,7 +154,11 @@
 </template>
 
 <script setup lang="ts">
+import { onMounted } from 'vue'
 import { useCartStore } from '@/stores/cartStore'
 
 const cartStore = useCartStore()
+
+// De winkelwagen staat in localStorage: ververs de voorraad zodat oude aantallen niet blijven staan.
+onMounted(() => cartStore.refreshStock())
 </script>

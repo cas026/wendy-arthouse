@@ -54,31 +54,48 @@
 
         <div class="border-t border-warm-sand pt-8 space-y-4">
           <div class="flex items-center gap-4">
-            <div class="flex items-center border border-outline px-4 py-3 rounded-lg">
-              <button @click="qty > 1 && qty--" class="active:opacity-50">
+            <div
+              class="flex items-center border border-outline px-4 py-3 rounded-lg"
+              :class="{ 'opacity-40': available === 0 }"
+            >
+              <button
+                @click="qty > 1 && qty--"
+                :disabled="qty <= 1 || available === 0"
+                class="active:opacity-50 disabled:cursor-not-allowed"
+                aria-label="Verminder aantal"
+              >
                 <span class="material-symbols-outlined text-sm">remove</span>
               </button>
-              <span class="w-10 text-center font-body text-sm">{{ qty }}</span>
-              <button @click="qty++" class="active:opacity-50">
+              <span class="w-10 text-center font-body text-sm">{{ available === 0 ? 0 : qty }}</span>
+              <button
+                @click="qty < available && qty++"
+                :disabled="qty >= available"
+                class="active:opacity-50 disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="Verhoog aantal"
+              >
                 <span class="material-symbols-outlined text-sm">add</span>
               </button>
             </div>
             <button
               @click="addToCart"
-              class="flex-1 bg-primary text-white py-4 px-8 font-body text-sm uppercase tracking-widest hover:bg-primary-container transition-colors active:scale-[0.98] overflow-hidden"
+              :disabled="available === 0"
+              class="flex-1 bg-primary text-white py-4 px-8 font-body text-sm uppercase tracking-widest transition-colors overflow-hidden enabled:hover:bg-primary-container enabled:active:scale-[0.98] disabled:bg-outline-variant disabled:text-on-surface-variant disabled:cursor-not-allowed"
               :class="{ 'animate-added-bounce': added }"
             >
               <Transition name="btn-text" mode="out-in">
-                <span :key="String(added)">{{ added ? 'Toegevoegd!' : 'In winkelwagen' }}</span>
+                <span :key="buttonLabel">{{ buttonLabel }}</span>
               </Transition>
             </button>
           </div>
           <p
-            v-if="store.currentProduct.stock > 0"
+            v-if="stock > 0 && available > 0"
             class="text-muted-sage font-body text-sm flex items-center gap-2"
           >
             <span class="material-symbols-outlined text-sm">check_circle</span>
             Op voorraad — klaar voor verzending
+          </p>
+          <p v-else-if="stock > 0" class="text-on-surface-variant font-body text-sm">
+            Je hebt alle {{ stock }} beschikbare stuks al in je winkelwagen.
           </p>
           <p v-else class="text-error font-body text-sm">Uitverkocht</p>
         </div>
@@ -88,7 +105,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useProductStore } from '@/stores/productStore'
 import { useCartStore } from '@/stores/cartStore'
@@ -102,9 +119,29 @@ const added = ref(false)
 
 onMounted(() => store.fetchProductById(Number(route.params.id)))
 
+const stock = computed(() => store.currentProduct?.stock ?? 0)
+// Wat er nog bij kan: voorraad min wat al in de winkelwagen zit.
+const available = computed(() =>
+  store.currentProduct ? cartStore.availableFor(store.currentProduct) : 0,
+)
+
+const buttonLabel = computed(() => {
+  if (added.value) return 'Toegevoegd!'
+  if (stock.value === 0) return 'Uitverkocht'
+  if (available.value === 0) return 'Maximaal in winkelwagen'
+  return 'In winkelwagen'
+})
+
+// Het gekozen aantal blijft altijd tussen 1 en wat er beschikbaar is.
+watch(available, (max) => {
+  if (qty.value > max) qty.value = Math.max(1, max)
+})
+
 function addToCart() {
-  if (!store.currentProduct) return
-  cartStore.addItem(store.currentProduct, qty.value)
+  if (!store.currentProduct || available.value === 0) return
+  const addedCount = cartStore.addItem(store.currentProduct, Math.min(qty.value, available.value))
+  if (addedCount === 0) return
+  qty.value = 1
   added.value = true
   setTimeout(() => (added.value = false), 2000)
 }
