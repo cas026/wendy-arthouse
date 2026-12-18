@@ -60,7 +60,7 @@
           <RouterLink :to="`/producten/${store.products[0].id}`" class="group cursor-pointer block">
             <div class="overflow-hidden aspect-[4/5] bg-surface-container-low mb-6">
               <img
-                :src="store.products[0].imageUrl"
+                :src="store.products[0].imageUrl ?? 'https://picsum.photos/seed/' + store.products[0].id + '/400/500'"
                 :alt="store.products[0].name"
                 class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
               />
@@ -83,7 +83,7 @@
           <RouterLink :to="`/producten/${store.products[1].id}`" class="group cursor-pointer block">
             <div class="overflow-hidden aspect-[4/5] bg-surface-container-low mb-6">
               <img
-                :src="store.products[1].imageUrl"
+                :src="store.products[1].imageUrl ?? 'https://picsum.photos/seed/' + store.products[1].id + '/400/500'"
                 :alt="store.products[1].name"
                 class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
               />
